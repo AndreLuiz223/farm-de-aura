@@ -64,6 +64,13 @@ Se trocar de celular sem copiar o código antes, o boneco antigo fica perdido. V
 - Quem tiver o link do site consegue entrar no jogo. Compartilhe só com a galera.
 - Você, como dono da planilha, vê e pode corrigir tudo. Não mexa na coluna `chave`.
 
+## Lembrete, backup e administrador
+Depois de colar o apps-script.gs novo, rode a função `instalar` uma vez pelo editor (botão Executar) e autorize.
+Ela liga o lembrete das 21h (só para quem ainda não marcou nada no dia), o backup semanal da planilha
+(pasta "Farm de Aura - backups", guarda os 8 últimos) e cria a chave de administrador, que aparece no registro.
+No app, aba Eu > "Sou o administrador", cole essa chave. A chave não vai para o GitHub: fica nas propriedades do script.
+No iPhone, o lembrete só funciona com o app adicionado à Tela de Início (iOS 16.4 ou mais novo).
+
 ## Atualizar o servidor depois
 
 Se mudar o `apps-script.gs`, vá em **Implantar > Gerenciar implantações**, clique no lápis, escolha **Nova versão** e implante. A URL continua a mesma.

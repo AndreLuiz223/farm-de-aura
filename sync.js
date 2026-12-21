@@ -43,6 +43,7 @@
 
   function post(body) {
     body.pid = pid; body.tok = tok;
+    var adm = LS.get('fa-adm'); if (adm) body.adm = adm;
     return fetch(API, { method: 'POST', body: JSON.stringify(body) })
       .then(function (r) { return r.json() })
       .catch(function () { throw err('unavailable', 'Sem conexão com a planilha') })
@@ -118,7 +119,38 @@
   window.FARM_PHOTO = function (id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1200' };
   window.FARM_ACCESS = {
     code: function () { return pid + '.' + tok },
+    isAdmin: function () { return !!LS.get('fa-adm') },
+    setAdmin: function (k) {
+      k = String(k || '').trim(); if (!k) return Promise.resolve(false);
+      return fetch(API, { method: 'POST', body: JSON.stringify({ op: 'adminCheck', pid: pid, tok: tok, adm: k }) }).then(function (r) { return r.json() })
+        .then(function (r) { if (r && r.admin) { LS.set('fa-adm', k); return true } return false }).catch(function () { return false });
+    },
+    clearAdmin: function () { try { localStorage.removeItem('fa-adm') } catch (e) {} },
     login: function (code) { var m = /^(p[a-z0-9]{6,20})\.([a-z0-9]{16,40})$/.exec(String(code || '').trim()); if (!m) return false; LS.set('fa-id', m[1]); LS.set('fa-tok', m[2]); return true }
+  };
+  function keyBytes(b64) { var s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a }
+  function swReg() { return 'serviceWorker' in navigator ? navigator.serviceWorker.ready : Promise.reject(new Error('sem sw')) }
+  window.FARM_PUSH = {
+    status: function () {
+      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return Promise.resolve(ios && !standalone ? 'ios' : 'unsupported');
+      if (Notification.permission === 'denied') return Promise.resolve('denied');
+      return swReg().then(function (r) { return r.pushManager.getSubscription() }).then(function (s) { return s ? 'on' : 'off' });
+    },
+    enable: function () {
+      return Notification.requestPermission().then(function (perm) {
+        if (perm !== 'granted') return 'denied';
+        return fetch(API + '?op=pushKey', { cache: 'no-store' }).then(function (r) { return r.json() }).then(function (k) {
+          if (!k || !k.key) throw new Error('sem chave');
+          return swReg().then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(k.key) }) });
+        }).then(function (sub) { return post({ op: 'pushSub', endpoint: sub.endpoint }) }).then(function () { return 'on' });
+      });
+    },
+    disable: function () {
+      return swReg().then(function (r) { return r.pushManager.getSubscription() }).then(function (s) { return s ? s.unsubscribe() : null })
+        .then(function () { return post({ op: 'pushDel' }) });
+    }
   };
   window.claude = { use: function (n) { return Promise.resolve(n === 'db' ? db : n === 'user' ? user : n === 'assets' ? assets : null) } };
 
